@@ -1,0 +1,12 @@
+{
+  "dimension_score": 4,
+  "criteria": {
+    "ROH-1": "NOT_MET",
+    "ROH-2": "MET",
+    "ROH-3": "MET",
+    "ROH-4": "MET",
+    "ROH-5": "MET",
+    "ROH-6": "MET",
+    "ROH-7": "NOT_MET"
+  }
+}

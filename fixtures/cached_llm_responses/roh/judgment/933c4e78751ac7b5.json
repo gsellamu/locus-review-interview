@@ -1,0 +1,5 @@
+{
+  "text": "{\"result\": \"NOT_MET\", \"reasoning\": \"Limited impulse control documented; patient reports difficulty resisting urge to act on suicidal thoughts. Limited judgment noted.\", \"cited_evidence\": [\"Limited impulse control noted\", \"Patient unable to commit to safety plan\"], \"confidence\": 0.93}",
+  "input_tokens": 100,
+  "output_tokens": 50
+}

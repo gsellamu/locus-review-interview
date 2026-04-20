@@ -1,0 +1,13 @@
+{
+  "dimension_score": null,
+  "criteria": {
+    "ROH-1": "INSUFFICIENT_INFO",
+    "ROH-2": "MET",
+    "ROH-3": "MET",
+    "ROH-4": "MET",
+    "ROH-5": "MET",
+    "ROH-6": "MET",
+    "ROH-7": "MET"
+  },
+  "_note": "ROH-1 is deliberately INSUFFICIENT_INFO because the note omits whether means are available."
+}

@@ -1,0 +1,5 @@
+{
+  "text": "{\"result\": \"MET\", \"reasoning\": \"Patient independently meets all basic self-care needs.\", \"cited_evidence\": [], \"confidence\": 0.99}",
+  "input_tokens": 100,
+  "output_tokens": 50
+}

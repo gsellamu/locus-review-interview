@@ -1,0 +1,5 @@
+{
+  "text": "{\"result\": \"NOT_MET\", \"reasoning\": \"Active SI with specific plan (opioid overdose), confirmed means available in home, and expressed intent. ROH-1 criterion not met.\", \"cited_evidence\": [\"Patient reports plan to overdose on opioid medications\", \"Means available in bedroom cabinet\", \"Has intent to act\"], \"confidence\": 0.97}",
+  "input_tokens": 100,
+  "output_tokens": 50
+}

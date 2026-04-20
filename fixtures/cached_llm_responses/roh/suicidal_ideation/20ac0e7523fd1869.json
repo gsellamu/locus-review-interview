@@ -1,0 +1,5 @@
+{
+  "text": "{\"result\": \"MET\", \"reasoning\": \"Patient explicitly denies any suicidal ideation. No SI present.\", \"cited_evidence\": [\"Patient explicitly denies any current suicidal ideation\"], \"confidence\": 0.99}",
+  "input_tokens": 100,
+  "output_tokens": 50
+}

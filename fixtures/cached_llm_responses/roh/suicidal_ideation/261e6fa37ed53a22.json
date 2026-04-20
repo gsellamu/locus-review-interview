@@ -1,0 +1,5 @@
+{
+  "text": "{\"result\": \"INSUFFICIENT_INFO\", \"reasoning\": \"Passive suicidal ideation is present without intent or plan. However, means availability was not assessed or documented. ROH-1 requires knowing whether means are available to distinguish score 1 from score 2/3. Cannot determine criterion without means information.\", \"cited_evidence\": [\"Means available: not mentioned or unknown\"], \"confidence\": 0.7}",
+  "input_tokens": 100,
+  "output_tokens": 50
+}
