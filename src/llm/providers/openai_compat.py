@@ -23,7 +23,8 @@ class OpenAICompatibleProvider:
             )
         from openai import OpenAI
 
-        client = OpenAI(api_key=api_key, base_url=self.base_url)
+        client = OpenAI(api_key=api_key, base_url=self.base_url, timeout=req.timeout)
+        json_mode = req.response_format == "json"
         completion = client.chat.completions.create(
             model=req.model,
             max_tokens=req.max_tokens,
@@ -32,6 +33,7 @@ class OpenAICompatibleProvider:
                 {"role": "system", "content": req.system},
                 {"role": "user", "content": req.user},
             ],
+            **({"response_format": {"type": "json_object"}} if json_mode else {}),
         )
         choice = completion.choices[0].message.content or ""
         usage = completion.usage

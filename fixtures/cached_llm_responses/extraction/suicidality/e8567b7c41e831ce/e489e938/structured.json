@@ -1,0 +1,5 @@
+{
+  "text": "{\"ideation\": {\"present\": true, \"frequency\": \"occasional\", \"intent\": false, \"plan\": null, \"means_available\": null, \"timeframe\": \"current\", \"evidence\": [{\"evidence_text\": \"Patient reports passive suicidal ideation with occasional frequency. No intent to act. No specific plan documented. Means availability not assessed.\", \"source\": \"clinical_note\"}]}, \"denied_explicitly\": false}",
+  "input_tokens": 100,
+  "output_tokens": 50
+}

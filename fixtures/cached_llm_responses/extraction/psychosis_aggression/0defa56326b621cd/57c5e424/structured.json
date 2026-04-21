@@ -1,0 +1,5 @@
+{
+  "text": "{\"command_hallucinations\": {\"present\": false, \"directs_harm_to_self\": null, \"directs_harm_to_others\": null, \"patient_can_resist\": null, \"evidence\": []}, \"aggression\": {\"recent_incidents\": false, \"severity\": null, \"timeframe\": null, \"evidence\": []}}",
+  "input_tokens": 100,
+  "output_tokens": 50
+}

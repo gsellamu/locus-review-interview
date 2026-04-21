@@ -1,4 +1,3 @@
-from extraction_pipeline.extraction.base import EmptyOutput
 from extraction_pipeline.extraction.registry import get_module
 from review_enablement.models import RunStatus
 from review_enablement.schemas.dimensions.roh import LocusROHReviewData
@@ -23,7 +22,7 @@ def _assemble_locus_roh(case: object, extraction_run: object) -> LocusROHReviewD
     for row in extraction_run.module_results.all():
         module_cls = get_module(row.module_id)
         schema = module_cls.output_schema
-        if row.status != RunStatus.COMPLETED or schema is EmptyOutput or not row.extracted_fields:
+        if row.status != RunStatus.COMPLETED or not row.extracted_fields:
             continue
         field_name = _ROH_FIELD_MAP[row.module_id]
         # ValidationError propagates — loud boundary, no silent degrade.

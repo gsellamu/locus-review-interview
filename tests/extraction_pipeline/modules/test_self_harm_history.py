@@ -1,41 +1,59 @@
+from unittest.mock import MagicMock
 
-from extraction_pipeline.contracts.roh.self_harm_history import SelfHarmHistoryOutput
+from extraction_pipeline.contracts.roh.self_harm_history import (
+    PastAttempt,
+    SelfHarmHistoryOutput,
+)
 from extraction_pipeline.extraction.modules.self_harm_history import SelfHarmHistoryModule
-from extraction_pipeline.extraction.schemas import QuestionExtractionResult
 
 
-def _make_results(attempts_answer: str, denial_answer: str = "") -> list[QuestionExtractionResult]:
-    return [
-        QuestionExtractionResult(question_id="attempts_present", answer=attempts_answer),
-        QuestionExtractionResult(question_id="attempts_denial", answer=denial_answer),
-    ]
+def _mock_llm(output: SelfHarmHistoryOutput) -> MagicMock:
+    mock = MagicMock()
+    mock.call_json.return_value = output
+    return mock
 
 
-def test_post_process_with_attempts():
-    results = _make_results(
-        "Yes, patient has one prior suicide attempt by overdose approximately 6 months ago."
+def test_structured_extract_with_attempts():
+    output = SelfHarmHistoryOutput(
+        any_lifetime_attempts=True,
+        attempts=[
+            PastAttempt(
+                method="overdose",
+                days_ago=180,
+                lethality="moderate",
+                required_medical_care=True,
+            )
+        ],
+        denied_explicitly=False,
     )
+    mock_llm = _mock_llm(output)
     module = SelfHarmHistoryModule()
-    output = module.post_process(results)
-    assert isinstance(output, SelfHarmHistoryOutput)
-    assert output.any_lifetime_attempts is True
-    assert len(output.attempts) >= 1
+    result = module.extract("some clinical note", mock_llm)
+    assert result.output is not None
+    assert result.output.any_lifetime_attempts is True
+    assert len(result.output.attempts) >= 1
+    mock_llm.call_json.assert_called_once()
 
 
-def test_post_process_denied():
-    results = _make_results("No prior attempts.", "Yes, patient denies any history of attempts.")
+def test_structured_extract_denied():
+    output = SelfHarmHistoryOutput(
+        any_lifetime_attempts=False,
+        denied_explicitly=True,
+    )
+    mock_llm = _mock_llm(output)
     module = SelfHarmHistoryModule()
-    output = module.post_process(results)
-    assert isinstance(output, SelfHarmHistoryOutput)
-    assert output.denied_explicitly is True
-    assert output.any_lifetime_attempts is False
+    result = module.extract("some clinical note", mock_llm)
+    assert result.output is not None
+    assert result.output.denied_explicitly is True
+    assert result.output.any_lifetime_attempts is False
 
 
 def test_model_dump_round_trip():
-    results = _make_results("Yes, one attempt last year by overdose, required hospitalization.")
-    module = SelfHarmHistoryModule()
-    output = module.post_process(results)
-    assert output is not None
+    output = SelfHarmHistoryOutput(
+        any_lifetime_attempts=True,
+        attempts=[PastAttempt(method="overdose", required_medical_care=True)],
+        denied_explicitly=False,
+    )
     dumped = output.model_dump()
     reloaded = SelfHarmHistoryOutput.model_validate(dumped)
     assert reloaded.any_lifetime_attempts == output.any_lifetime_attempts

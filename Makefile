@@ -8,7 +8,7 @@ setup:  ## Install deps, migrate, seed demo cases
 	python manage.py seed_case fixtures/notes/roh_ambiguous.txt --case-id=demo-ambiguous
 
 test:
-	pytest -xvs tests/
+	python -m pytest -xvs tests/
 
 fmt:
 	ruff format src/ tests/

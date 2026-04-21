@@ -25,6 +25,7 @@ class LLMCall:
     model: str | None = field(default_factory=lambda: os.environ.get("LLM_MODEL") or None)
     max_tokens: int = 2048
     response_format: Literal["text", "json"] = "text"
+    timeout: float = 30.0
     cache_key: str | None = None
 
 

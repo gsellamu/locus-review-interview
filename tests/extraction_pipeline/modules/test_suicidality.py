@@ -1,53 +1,63 @@
+from unittest.mock import MagicMock
+
 import pytest
 from pydantic import ValidationError
 
-from extraction_pipeline.contracts.roh.suicidality import SuicidalityOutput
+from extraction_pipeline.contracts.roh.suicidality import (
+    SuicidalIdeation,
+    SuicidalityOutput,
+)
 from extraction_pipeline.extraction.modules.suicidality import SuicidalityModule
-from extraction_pipeline.extraction.schemas import QuestionExtractionResult
 
 
-def _make_results(si_answer: str, denial_answer: str = "") -> list[QuestionExtractionResult]:
-    return [
-        QuestionExtractionResult(question_id="si_present", answer=si_answer),
-        QuestionExtractionResult(question_id="si_denial", answer=denial_answer),
-    ]
+def _mock_llm(output: SuicidalityOutput) -> MagicMock:
+    mock = MagicMock()
+    mock.call_json.return_value = output
+    return mock
 
 
-def test_post_process_with_active_si():
-    results = _make_results("Yes, patient reports active suicidal ideation with intent to act.")
-    module = SuicidalityModule()
-    output = module.post_process(results)
-    assert isinstance(output, SuicidalityOutput)
-    assert output.ideation is not None
-    assert output.ideation.present is True
-    assert output.denied_explicitly is False
-
-
-def test_post_process_with_denial():
-    results = _make_results(
-        "No suicidal ideation documented.",
-        "Yes, patient explicitly denies SI.",
+def test_structured_extract_with_active_si():
+    output = SuicidalityOutput(
+        ideation=SuicidalIdeation(
+            present=True, intent=True, means_available=True,
+            plan="overdose on medication",
+        ),
+        denied_explicitly=False,
     )
+    mock_llm = _mock_llm(output)
     module = SuicidalityModule()
-    output = module.post_process(results)
-    assert isinstance(output, SuicidalityOutput)
-    assert output.denied_explicitly is True
+    result = module.extract("some clinical note", mock_llm)
+    assert result.output is not None
+    assert result.output.ideation is not None
+    assert result.output.ideation.present is True
+    assert result.output.denied_explicitly is False
+    mock_llm.call_json.assert_called_once()
 
 
-def test_post_process_no_si_no_denial():
-    results = _make_results("No suicidal ideation present.", "")
+def test_structured_extract_with_denial():
+    output = SuicidalityOutput(ideation=None, denied_explicitly=True)
+    mock_llm = _mock_llm(output)
     module = SuicidalityModule()
-    output = module.post_process(results)
-    assert isinstance(output, SuicidalityOutput)
-    assert output.ideation is None
-    assert output.denied_explicitly is False
+    result = module.extract("some clinical note", mock_llm)
+    assert result.output is not None
+    assert result.output.denied_explicitly is True
+
+
+def test_structured_extract_no_si_no_denial():
+    output = SuicidalityOutput(ideation=None, denied_explicitly=False)
+    mock_llm = _mock_llm(output)
+    module = SuicidalityModule()
+    result = module.extract("some clinical note", mock_llm)
+    assert result.output is not None
+    assert result.output.ideation is None
+    assert result.output.denied_explicitly is False
 
 
 def test_model_dump_and_validate_round_trip():
-    results = _make_results("Yes, patient reports active suicidal ideation, means available.")
-    module = SuicidalityModule()
-    output = module.post_process(results)
-    assert output is not None
+    output = SuicidalityOutput(
+        ideation=SuicidalIdeation(present=True, means_available=True),
+        denied_explicitly=False,
+    )
     dumped = output.model_dump()
     reloaded = SuicidalityOutput.model_validate(dumped)
     assert reloaded.ideation is not None

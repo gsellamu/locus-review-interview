@@ -44,5 +44,5 @@ def test_duplicate_module_id_raises():
             module_name = "Duplicate"
             questions = []
 
-            def post_process(self, question_results):
-                return None
+            def get_system_prompt(self) -> str:
+                return "dup"

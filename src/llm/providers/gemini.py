@@ -50,7 +50,11 @@ class GeminiProvider:
         from google.genai import errors as genai_errors
         from google.genai import types
 
-        client = genai.Client(api_key=api_key)
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=int(req.timeout * 1000)),
+        )
+        json_mode = req.response_format == "json"
         config = types.GenerateContentConfig(
             system_instruction=req.system,
             max_output_tokens=req.max_tokens,
@@ -59,6 +63,7 @@ class GeminiProvider:
             # on hidden reasoning and returns truncated/empty JSON. No-op on
             # non-thinking models (2.5-flash-lite).
             thinking_config=types.ThinkingConfig(thinking_budget=0),
+            **({"response_mime_type": "application/json"} if json_mode else {}),
         )
 
         for attempt in range(_MAX_RETRIES + 1):
@@ -126,7 +131,11 @@ _DELAY_RE = re.compile(r"(\d+(?:\.\d+)?)s")
 
 
 def _strip_code_fence(text: str) -> str:
-    """Remove ```json ... ``` fences Gemini likes to wrap JSON output in."""
+    """Remove ```json ... ``` fences Gemini sometimes wraps output in.
+
+    LLMClient.call_json() also strips fences for all providers, so for the
+    JSON path this is belt-and-suspenders.  Kept here for the raw call() path.
+    """
     match = _FENCE_RE.match(text)
     return match.group(1) if match else text
 

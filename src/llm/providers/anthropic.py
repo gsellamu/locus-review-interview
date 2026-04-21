@@ -12,7 +12,7 @@ class AnthropicProvider:
             )
         import anthropic
 
-        client = anthropic.Anthropic(api_key=api_key)
+        client = anthropic.Anthropic(api_key=api_key, timeout=req.timeout)
         message = client.messages.create(
             model=req.model,
             max_tokens=req.max_tokens,

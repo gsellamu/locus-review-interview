@@ -1,0 +1,5 @@
+{
+  "text": "{\"any_lifetime_attempts\": false, \"attempts\": [], \"denied_explicitly\": true}",
+  "input_tokens": 100,
+  "output_tokens": 50
+}

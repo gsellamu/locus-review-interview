@@ -145,14 +145,21 @@ class LLMClient:
         try:
             parsed = schema.model_validate_json(response.text)
         except (ValidationError, ValueError) as exc:
+            if self._mode == "cache":
+                raise LLMInvalidJSON(
+                    f"Cached response did not match schema {schema.__name__}: {exc}. "
+                    f"Regenerate fixtures with: python scripts/generate_fixtures.py"
+                ) from exc
             # Retry once with a correction appended to the system prompt. The
             # retry's response is never cached — its prompt differs from the
             # original, so caching it under the original key would be a lie.
+            schema_def = json.dumps(schema.model_json_schema(), indent=2)
             correction_req = LLMCall(
                 system=(
                     req.system
                     + f"\n\nYour previous response did not parse as JSON matching the schema: "
-                    f"{exc}. Return ONLY valid JSON that conforms to the schema, "
+                    f"{exc}. The expected JSON schema is:\n{schema_def}\n"
+                    f"Return ONLY valid JSON that conforms to this schema, "
                     f"with no markdown fences or surrounding prose."
                 ),
                 user=req.user,

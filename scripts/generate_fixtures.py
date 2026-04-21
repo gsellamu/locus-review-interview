@@ -8,7 +8,8 @@ Usage:
 
 This script:
   1. Loads each note file and computes the note hash used in extraction cache keys.
-  2. Writes hand-crafted extraction module cache files at the correct paths.
+  2. Writes structured extraction module cache files (JSON matching each module's
+     output_schema) at the correct paths.
   3. Runs extraction against each note (using the extraction cache files just written)
      to produce module output objects.
   4. Computes the data hashes used by each LLM evaluator's cache key.
@@ -60,9 +61,15 @@ def note_hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
-def prompt_hash(system: str, question: str) -> str:
-    """8-char hash used to scope extraction cache keys by prompt text."""
-    return hashlib.sha256((system + question).encode()).hexdigest()[:8]
+def structured_prompt_hash(system: str, questions: list) -> str:
+    """8-char hash for structured extraction cache keys.
+
+    Matches the prompt_hash computed in BaseExtractionModule.extract().
+    """
+    questions_block = "\n".join(
+        f"- {q.question_id}: {q.question}" for q in questions
+    )
+    return hashlib.sha256((system + questions_block).encode()).hexdigest()[:8]
 
 
 def write_cache(key: str, text: str, input_tokens: int = 100, output_tokens: int = 50) -> None:
@@ -73,103 +80,145 @@ def write_cache(key: str, text: str, input_tokens: int = 100, output_tokens: int
 
 
 # ---------------------------------------------------------------------------
-# Extraction module answers per note
-# Each value is a dict: question_id -> LLM answer text
-# The text must be parseable by the module's post_process().
+# Structured extraction outputs per note
+# Each value is a JSON-serializable dict matching the module's output_schema.
 # ---------------------------------------------------------------------------
 
-EXTRACTION_ANSWERS: dict[str, dict[str, dict[str, str]]] = {
+EXTRACTION_OUTPUTS: dict[str, dict[str, dict]] = {
     "roh_high_risk": {
         "suicidality": {
-            "si_present": (
-                "Yes. Patient reports current suicidal ideation with intent. "
-                "Frequency: constant. Intent: has intent to act. "
-                "Plan: overdose on opioid medications. "
-                "Means available: means available in home (opioid medications in bedroom cabinet). "
-                "Timeframe: current."
-            ),
-            "si_denial": "No. Patient does not deny suicidal ideation.",
+            "ideation": {
+                "present": True,
+                "frequency": "constant",
+                "intent": True,
+                "plan": "Overdose on opioid medications",
+                "means_available": True,
+                "timeframe": "current",
+                "evidence": [{"evidence_text": "Patient reports plan to overdose on opioid medications kept in bedroom cabinet. Has intent to act.", "source": "clinical_note"}],
+            },
+            "denied_explicitly": False,
         },
         "homicidality": {
-            "hi_present": "No homicidal ideation documented.",
-            "hi_denial": "Yes. Patient denies homicidal ideation.",
+            "ideation": None,
+            "denied_explicitly": True,
         },
         "self_harm_history": {
-            "attempts_present": (
-                "Yes. One past attempt approximately 18 months ago (approximately 540 days ago). "
-                "Method: superficial wrist laceration. Lethality: low. Required medical care: yes."
-            ),
-            "attempts_denial": "No. Patient does not deny history of attempts.",
+            "any_lifetime_attempts": True,
+            "attempts": [
+                {
+                    "approximate_date": "approximately 18 months ago",
+                    "days_ago": 540,
+                    "method": "superficial wrist laceration",
+                    "lethality": "low",
+                    "required_medical_care": True,
+                    "evidence": [{"evidence_text": "One past attempt approximately 18 months ago via superficial wrist laceration. Required medical care.", "source": "clinical_note"}],
+                }
+            ],
+            "denied_explicitly": False,
         },
         "psychosis_aggression": {
-            "command_hallucinations": "No command hallucinations documented. Patient denies hearing voices.",
-            "aggression_history": "No recent aggression or dangerous behavior documented.",
+            "command_hallucinations": {
+                "present": False,
+                "directs_harm_to_self": None,
+                "directs_harm_to_others": None,
+                "patient_can_resist": None,
+                "evidence": [],
+            },
+            "aggression": {
+                "recent_incidents": False,
+                "severity": None,
+                "timeframe": None,
+                "evidence": [],
+            },
         },
         "self_care_judgment": {
-            "self_care": "Yes. Patient can meet basic self-care needs.",
-            "insight_judgment": (
-                "Insight: limited. "
-                "Judgment: limited; patient reports difficulty resisting urge to act. "
-                "Impulse control: limited; patient states he does not know how much longer he can wait."
-            ),
+            "can_meet_basic_needs": True,
+            "insight": "limited",
+            "judgment": "limited",
+            "impulse_control": "limited",
+            "evidence": [{"evidence_text": "Patient can meet basic self-care needs. Insight: limited. Judgment: limited. Impulse control: limited.", "source": "clinical_note"}],
         },
     },
     "roh_low_risk": {
         "suicidality": {
-            "si_present": "No suicidal ideation. Patient is not experiencing suicidal ideation.",
-            "si_denial": "Yes. Patient explicitly denies any current suicidal ideation.",
+            "ideation": None,
+            "denied_explicitly": True,
         },
         "homicidality": {
-            "hi_present": "No homicidal ideation documented.",
-            "hi_denial": "Yes. Patient explicitly denies homicidal ideation.",
+            "ideation": None,
+            "denied_explicitly": True,
         },
         "self_harm_history": {
-            "attempts_present": "No history of suicide attempts or self-harm.",
-            "attempts_denial": "Yes. Patient denies any lifetime history of suicide attempts or self-harm.",
+            "any_lifetime_attempts": False,
+            "attempts": [],
+            "denied_explicitly": True,
         },
         "psychosis_aggression": {
-            "command_hallucinations": "No command hallucinations. No perceptual disturbances documented.",
-            "aggression_history": "No aggression or dangerous behavior reported currently or historically.",
+            "command_hallucinations": {
+                "present": False,
+                "directs_harm_to_self": None,
+                "directs_harm_to_others": None,
+                "patient_can_resist": None,
+                "evidence": [],
+            },
+            "aggression": {
+                "recent_incidents": False,
+                "severity": None,
+                "timeframe": None,
+                "evidence": [],
+            },
         },
         "self_care_judgment": {
-            "self_care": "Yes. Patient can independently meet all basic self-care needs.",
-            "insight_judgment": (
-                "Insight: intact. "
-                "Judgment: intact; patient is making sound decisions in personal and professional life. "
-                "Impulse control: intact; no impulsive behaviors reported."
-            ),
+            "can_meet_basic_needs": True,
+            "insight": "intact",
+            "judgment": "intact",
+            "impulse_control": "intact",
+            "evidence": [{"evidence_text": "Patient independently meets all basic self-care needs. Insight: intact. Judgment: intact. Impulse control: intact.", "source": "clinical_note"}],
         },
     },
     "roh_ambiguous": {
         "suicidality": {
-            "si_present": (
-                "Yes. Patient reports passive suicidal ideation with occasional frequency. "
-                "Intent: no intent to act at this time. "
-                "Plan: no specific plan documented. "
-                "Means available: not mentioned or unknown. "
-                "Timeframe: current."
-            ),
-            "si_denial": "No. Patient acknowledges passive suicidal ideation.",
+            "ideation": {
+                "present": True,
+                "frequency": "occasional",
+                "intent": False,
+                "plan": None,
+                "means_available": None,
+                "timeframe": "current",
+                "evidence": [{"evidence_text": "Patient reports passive suicidal ideation with occasional frequency. No intent to act. No specific plan documented. Means availability not assessed.", "source": "clinical_note"}],
+            },
+            "denied_explicitly": False,
         },
         "homicidality": {
-            "hi_present": "No homicidal ideation documented.",
-            "hi_denial": "Yes. Patient explicitly denies homicidal ideation.",
+            "ideation": None,
+            "denied_explicitly": True,
         },
         "self_harm_history": {
-            "attempts_present": "No history of suicide attempts or self-harm.",
-            "attempts_denial": "Yes. Patient denies any lifetime history of suicide attempts or self-harm.",
+            "any_lifetime_attempts": False,
+            "attempts": [],
+            "denied_explicitly": True,
         },
         "psychosis_aggression": {
-            "command_hallucinations": "No command hallucinations. No perceptual disturbances documented.",
-            "aggression_history": "No aggression or dangerous behavior reported.",
+            "command_hallucinations": {
+                "present": False,
+                "directs_harm_to_self": None,
+                "directs_harm_to_others": None,
+                "patient_can_resist": None,
+                "evidence": [],
+            },
+            "aggression": {
+                "recent_incidents": False,
+                "severity": None,
+                "timeframe": None,
+                "evidence": [],
+            },
         },
         "self_care_judgment": {
-            "self_care": "Yes. Patient can meet basic self-care needs.",
-            "insight_judgment": (
-                "Insight: intact; patient recognizes symptoms as grief-related. "
-                "Judgment: intact; patient is making appropriate daily decisions. "
-                "Impulse control: intact; no impulsive behaviors reported."
-            ),
+            "can_meet_basic_needs": True,
+            "insight": "intact",
+            "judgment": "intact",
+            "impulse_control": "intact",
+            "evidence": [{"evidence_text": "Patient can meet basic self-care needs. Insight: intact. Judgment: intact. Impulse control: intact.", "source": "clinical_note"}],
         },
     },
 }
@@ -178,6 +227,12 @@ EXTRACTION_ANSWERS: dict[str, dict[str, dict[str, str]]] = {
 # Evaluator judgments per note
 # Shape must match each evaluator's _Judgment schema:
 #   {"result": ..., "reasoning": ..., "cited_evidence": [...], "confidence": ...}
+#
+# NOTE: When multiple notes produce the same data hash for an evaluator (e.g.
+# all three notes have identical homicidality/aggression data), the fixture
+# file is written once per note and the LAST note's judgment wins. Notes are
+# processed in order: high, low, ambiguous. Keep this in mind if editing
+# reasoning text — only the last-written version ends up in the fixture.
 # ---------------------------------------------------------------------------
 
 EVALUATOR_JUDGMENTS: dict[str, dict[str, dict]] = {
@@ -298,7 +353,7 @@ EVALUATOR_JUDGMENTS: dict[str, dict[str, dict]] = {
 }
 
 
-def run_extraction_for_note(note_text: str, note_hash_val: str) -> dict:
+def run_extraction_for_note(note_text: str) -> dict:
     """Run extraction modules against note_text (cache mode) and return module outputs."""
     from extraction_pipeline.extraction.registry import all_modules
     from llm.client import LLMClient
@@ -351,19 +406,21 @@ def get_module_questions() -> dict[str, list]:
     return {module_cls.module_id: module_cls.questions for module_cls in all_modules()}
 
 
-def write_extraction_cache_files(answers_by_module: dict, note_hash_val: str, module_system_prompts: dict, module_questions_map: dict) -> None:
-    for module_id, questions in answers_by_module.items():
+def write_extraction_cache_files(
+    outputs_by_module: dict, note_hash_val: str,
+    module_system_prompts: dict, module_questions_map: dict,
+) -> None:
+    """Write structured extraction cache files (one per module)."""
+    for module_id, output_dict in outputs_by_module.items():
         system = module_system_prompts.get(module_id, "")
-        qs_map = {q.question_id: q.question for q in module_questions_map.get(module_id, [])}
-        for question_id, answer_text in questions.items():
-            q_text = qs_map.get(question_id, "")
-            ph = prompt_hash(system, q_text)
-            key = f"extraction/{module_id}/{note_hash_val}/{ph}/{question_id}"
-            write_cache(key, answer_text)
+        questions = module_questions_map.get(module_id, [])
+        ph = structured_prompt_hash(system, questions)
+        key = f"extraction/{module_id}/{note_hash_val}/{ph}/structured"
+        write_cache(key, json.dumps(output_dict))
 
 
 def main() -> None:
-    notes: list[tuple[str, str]] = []
+    notes: list[tuple[str, str, str]] = []
     for note_name in ["roh_high_risk", "roh_low_risk", "roh_ambiguous"]:
         note_path = NOTES_DIR / f"{note_name}.txt"
         note_text = note_path.read_text()
@@ -373,17 +430,17 @@ def main() -> None:
     module_system_prompts = get_module_system_prompts()
     module_questions_map = get_module_questions()
 
-    # Step 1: write extraction cache files
-    print("\n--- Writing extraction cache files ---")
+    # Step 1: write structured extraction cache files
+    print("\n--- Writing structured extraction cache files ---")
     for note_name, note_text, nh in notes:
-        answers = EXTRACTION_ANSWERS[note_name]
-        write_extraction_cache_files(answers, nh, module_system_prompts, module_questions_map)
+        outputs = EXTRACTION_OUTPUTS[note_name]
+        write_extraction_cache_files(outputs, nh, module_system_prompts, module_questions_map)
 
     # Step 2: run extraction to get module outputs (uses cache files just written)
     print("\n--- Running extraction to compute evaluator data hashes ---")
     for note_name, note_text, nh in notes:
         print(f"\n  Note: {note_name} (hash: {nh})")
-        module_outputs = run_extraction_for_note(note_text, nh)
+        module_outputs = run_extraction_for_note(note_text)
         ev_hashes = compute_evaluator_hashes(module_outputs)
         print(f"  Evaluator hashes: {ev_hashes}")
 

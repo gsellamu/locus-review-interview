@@ -1,0 +1,5 @@
+{
+  "text": "{\"ideation\": {\"present\": true, \"frequency\": \"constant\", \"intent\": true, \"plan\": \"Overdose on opioid medications\", \"means_available\": true, \"timeframe\": \"current\", \"evidence\": [{\"evidence_text\": \"Patient reports plan to overdose on opioid medications kept in bedroom cabinet. Has intent to act.\", \"source\": \"clinical_note\"}]}, \"denied_explicitly\": false}",
+  "input_tokens": 100,
+  "output_tokens": 50
+}

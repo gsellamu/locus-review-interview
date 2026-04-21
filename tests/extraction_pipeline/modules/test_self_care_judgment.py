@@ -1,65 +1,73 @@
+from unittest.mock import MagicMock
 
 from extraction_pipeline.contracts.roh.self_care_judgment import SelfCareJudgmentOutput
 from extraction_pipeline.extraction.modules.self_care_judgment import SelfCareJudgmentModule
-from extraction_pipeline.extraction.schemas import QuestionExtractionResult
 
 
-def _make_results(sc_answer: str, ij_answer: str) -> list[QuestionExtractionResult]:
-    return [
-        QuestionExtractionResult(question_id="self_care", answer=sc_answer),
-        QuestionExtractionResult(question_id="insight_judgment", answer=ij_answer),
-    ]
+def _mock_llm(output: SelfCareJudgmentOutput) -> MagicMock:
+    mock = MagicMock()
+    mock.call_json.return_value = output
+    return mock
 
 
-def test_post_process_intact():
-    results = _make_results(
-        "Yes, patient can meet basic needs independently.",
-        "Insight intact. Judgment intact. Impulse control intact.",
+def test_structured_extract_intact():
+    output = SelfCareJudgmentOutput(
+        can_meet_basic_needs=True,
+        insight="intact",
+        judgment="intact",
+        impulse_control="intact",
     )
+    mock_llm = _mock_llm(output)
     module = SelfCareJudgmentModule()
-    output = module.post_process(results)
-    assert isinstance(output, SelfCareJudgmentOutput)
-    assert output.can_meet_basic_needs is True
-    assert output.insight == "intact"
-    assert output.judgment == "intact"
-    assert output.impulse_control == "intact"
+    result = module.extract("some clinical note", mock_llm)
+    assert result.output is not None
+    assert result.output.can_meet_basic_needs is True
+    assert result.output.insight == "intact"
+    assert result.output.judgment == "intact"
+    assert result.output.impulse_control == "intact"
+    mock_llm.call_json.assert_called_once()
 
 
-def test_post_process_impaired():
-    results = _make_results(
-        "No, patient unable to care for self.",
-        "Insight absent. Judgment severely impaired. Impulse control severely impaired.",
+def test_structured_extract_impaired():
+    output = SelfCareJudgmentOutput(
+        can_meet_basic_needs=False,
+        insight="absent",
+        judgment="severely_impaired",
+        impulse_control="severely_impaired",
     )
+    mock_llm = _mock_llm(output)
     module = SelfCareJudgmentModule()
-    output = module.post_process(results)
-    assert isinstance(output, SelfCareJudgmentOutput)
-    assert output.can_meet_basic_needs is False
-    assert output.insight == "absent"
-    assert output.judgment == "severely_impaired"
-    assert output.impulse_control == "severely_impaired"
+    result = module.extract("some clinical note", mock_llm)
+    assert result.output is not None
+    assert result.output.can_meet_basic_needs is False
+    assert result.output.insight == "absent"
+    assert result.output.judgment == "severely_impaired"
+    assert result.output.impulse_control == "severely_impaired"
 
 
-def test_post_process_limited():
-    results = _make_results(
-        "Unknown self-care capacity.",
-        "Limited insight. Limited judgment. Limited impulse control.",
+def test_structured_extract_limited():
+    output = SelfCareJudgmentOutput(
+        can_meet_basic_needs=None,
+        insight="limited",
+        judgment="limited",
+        impulse_control="limited",
     )
+    mock_llm = _mock_llm(output)
     module = SelfCareJudgmentModule()
-    output = module.post_process(results)
-    assert isinstance(output, SelfCareJudgmentOutput)
-    assert output.insight == "limited"
-    assert output.judgment == "limited"
-    assert output.impulse_control == "limited"
+    result = module.extract("some clinical note", mock_llm)
+    assert result.output is not None
+    assert result.output.insight == "limited"
+    assert result.output.judgment == "limited"
+    assert result.output.impulse_control == "limited"
 
 
 def test_model_dump_round_trip():
-    results = _make_results(
-        "Yes, patient can meet basic needs.",
-        "Insight intact. Judgment intact. Impulse control intact.",
+    output = SelfCareJudgmentOutput(
+        can_meet_basic_needs=True,
+        insight="intact",
+        judgment="intact",
+        impulse_control="intact",
     )
-    module = SelfCareJudgmentModule()
-    output = module.post_process(results)
-    assert output is not None
     dumped = output.model_dump()
     reloaded = SelfCareJudgmentOutput.model_validate(dumped)
     assert reloaded.can_meet_basic_needs == output.can_meet_basic_needs

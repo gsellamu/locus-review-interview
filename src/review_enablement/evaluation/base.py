@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, ClassVar, Generic, Literal, TypeVar
@@ -71,14 +72,17 @@ class BaseLLMEvaluator(BaseEvaluator[TReviewData]):
         from llm.schemas import LLMCall
 
         subject = self._subject(data)
+        schema_def = json.dumps(self.judgment_schema.model_json_schema(), indent=2)
         user = (
             f"Criterion {criterion_code}: {criterion_text}\n\n"
             f"Extracted data:\n{subject.model_dump_json(indent=2)}\n\n"
-            "Evaluate whether the criterion is MET, NOT_MET, or INSUFFICIENT_INFO."
+            "Evaluate whether the criterion is MET, NOT_MET, or INSUFFICIENT_INFO.\n\n"
+            f"Respond with JSON matching this schema:\n{schema_def}"
         )
         req = LLMCall(
             system=self.system_prompt,
             user=user,
+            response_format="json",
             cache_key=f"{self.cache_key_prefix}/{stable_hash(subject)}",
         )
         judgment = self.llm.call_json(req, self.judgment_schema)

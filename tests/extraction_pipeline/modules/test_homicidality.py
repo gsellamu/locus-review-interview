@@ -1,38 +1,46 @@
+from unittest.mock import MagicMock
 
-from extraction_pipeline.contracts.roh.homicidality import HomicidalityOutput
+from extraction_pipeline.contracts.roh.homicidality import (
+    HomicidalIdeation,
+    HomicidalityOutput,
+)
 from extraction_pipeline.extraction.modules.homicidality import HomicidalityModule
-from extraction_pipeline.extraction.schemas import QuestionExtractionResult
 
 
-def _make_results(hi_answer: str, denial_answer: str = "") -> list[QuestionExtractionResult]:
-    return [
-        QuestionExtractionResult(question_id="hi_present", answer=hi_answer),
-        QuestionExtractionResult(question_id="hi_denial", answer=denial_answer),
-    ]
+def _mock_llm(output: HomicidalityOutput) -> MagicMock:
+    mock = MagicMock()
+    mock.call_json.return_value = output
+    return mock
 
 
-def test_post_process_with_active_hi():
-    results = _make_results("Yes, patient endorses homicidal ideation with a specific target.")
+def test_structured_extract_with_active_hi():
+    output = HomicidalityOutput(
+        ideation=HomicidalIdeation(present=True, target="family member", intent=True),
+        denied_explicitly=False,
+    )
+    mock_llm = _mock_llm(output)
     module = HomicidalityModule()
-    output = module.post_process(results)
-    assert isinstance(output, HomicidalityOutput)
-    assert output.ideation is not None
-    assert output.ideation.present is True
+    result = module.extract("some clinical note", mock_llm)
+    assert result.output is not None
+    assert result.output.ideation is not None
+    assert result.output.ideation.present is True
+    mock_llm.call_json.assert_called_once()
 
 
-def test_post_process_denied():
-    results = _make_results("No homicidal ideation.", "Yes, patient denies HI.")
+def test_structured_extract_denied():
+    output = HomicidalityOutput(ideation=None, denied_explicitly=True)
+    mock_llm = _mock_llm(output)
     module = HomicidalityModule()
-    output = module.post_process(results)
-    assert isinstance(output, HomicidalityOutput)
-    assert output.denied_explicitly is True
+    result = module.extract("some clinical note", mock_llm)
+    assert result.output is not None
+    assert result.output.denied_explicitly is True
 
 
 def test_model_dump_round_trip():
-    results = _make_results("Yes, patient reports homicidal ideation toward a family member.")
-    module = HomicidalityModule()
-    output = module.post_process(results)
-    assert output is not None
+    output = HomicidalityOutput(
+        ideation=HomicidalIdeation(present=True, target="family member"),
+        denied_explicitly=False,
+    )
     dumped = output.model_dump()
     reloaded = HomicidalityOutput.model_validate(dumped)
     assert reloaded.ideation is not None

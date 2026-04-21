@@ -19,6 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 NOTES_DIR = REPO_ROOT / "fixtures" / "notes"
 
 _VOLATILE = [
+    (r"\x1b\[[0-9;]*m", ""),
     (r"run #\d+", "run #<id>"),
     (r"\d+\.\d+s\b", "<t>s"),
 ]

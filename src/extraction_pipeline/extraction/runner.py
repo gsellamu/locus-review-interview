@@ -34,14 +34,10 @@ class ExtractionPipelineRunner:
             result = module.extract(document.text, self.llm)
 
             extracted_fields: dict = {}
-            evidence: list = []
             status = RunStatus.COMPLETED
 
             if result.output is not None:
                 extracted_fields = result.output.model_dump()
-                for qr in result.question_results:
-                    for ev in qr.evidence:
-                        evidence.append(ev.model_dump())
 
             if result.errors:
                 status = RunStatus.FAILED
@@ -52,7 +48,6 @@ class ExtractionPipelineRunner:
                 module_name=module.module_name,
                 status=status,
                 extracted_fields=extracted_fields,
-                evidence=evidence,
                 processing_time_seconds=result.processing_time_seconds,
                 errors=result.errors,
             )

@@ -1,0 +1,5 @@
+{
+  "text": "{\"any_lifetime_attempts\": true, \"attempts\": [{\"approximate_date\": \"approximately 18 months ago\", \"days_ago\": 540, \"method\": \"superficial wrist laceration\", \"lethality\": \"low\", \"required_medical_care\": true, \"evidence\": [{\"evidence_text\": \"One past attempt approximately 18 months ago via superficial wrist laceration. Required medical care.\", \"source\": \"clinical_note\"}]}], \"denied_explicitly\": false}",
+  "input_tokens": 100,
+  "output_tokens": 50
+}

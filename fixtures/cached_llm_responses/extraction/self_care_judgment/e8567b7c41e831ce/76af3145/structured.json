@@ -1,0 +1,5 @@
+{
+  "text": "{\"can_meet_basic_needs\": true, \"insight\": \"intact\", \"judgment\": \"intact\", \"impulse_control\": \"intact\", \"evidence\": [{\"evidence_text\": \"Patient can meet basic self-care needs. Insight: intact. Judgment: intact. Impulse control: intact.\", \"source\": \"clinical_note\"}]}",
+  "input_tokens": 100,
+  "output_tokens": 50
+}

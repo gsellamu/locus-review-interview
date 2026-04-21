@@ -61,7 +61,7 @@ extraction_pipeline
     SelfHarmHistoryModule  -> SelfHarmHistoryOutput
     PsychosisAggressionModule -> PsychosisAggressionOutput
     SelfCareJudgmentModule -> SelfCareJudgmentOutput
-  ExtractionPipelineRunner: questions -> LLM -> typed output contract
+  ExtractionPipelineRunner: clinical note -> LLM (structured JSON) -> typed output contract
         |
         v  ExtractionRun + ExtractionModuleResult (N rows)
         |
@@ -82,7 +82,7 @@ review_enablement
         v  EvaluationRun + CriterionEvaluation rows
 ```
 
-Each extraction module issues LLM calls per question and folds the responses into a typed Pydantic contract. Evaluators receive a typed `LocusROHReviewData` view of those contracts and return `MET / NOT_MET / INSUFFICIENT_INFO`. The scorer maps criterion results to a 1–5 ROH score.
+Each extraction module issues a single structured LLM call and validates the response against its Pydantic output schema. Evaluators receive a typed `LocusROHReviewData` view of those contracts and return `MET / NOT_MET / INSUFFICIENT_INFO`. The scorer maps criterion results to a 1–5 ROH score.
 
 ---
 
@@ -99,7 +99,7 @@ Each extraction module issues LLM calls per question and folds the responses int
 | `fixtures/notes/` | Three hand-written clinical notes + expected-outcome JSON |
 | `fixtures/cached_llm_responses/` | Deterministic LLM response cache for offline/test use |
 | `scripts/generate_fixtures.py` | Script to regenerate cached responses after note changes |
-| `tests/` | Test suite covering modules, evaluators, assembler, tree, scoring, e2e (128 tests) |
+| `tests/` | Test suite covering modules, evaluators, assembler, tree, scoring, e2e (136 tests) |
 
 ---
 
